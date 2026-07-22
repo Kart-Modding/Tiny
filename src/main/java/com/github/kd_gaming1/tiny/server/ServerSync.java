@@ -1,0 +1,131 @@
+package com.github.kd_gaming1.tiny.server;
+
+import com.github.kd_gaming1.tiny.config.HeightConfig;
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+public final class ServerSync {
+    private ServerSync() {}
+
+    private static final long COOLDOWN_MILLIS = 30_000L;
+    private static final HttpClient CLIENT = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(5))
+            .build();
+    private static final Gson GSON = new Gson();
+
+    private static volatile long lastRefreshMillis = 0L;
+
+    public static long refreshCooldownRemaining() {
+        return Math.max(0L, COOLDOWN_MILLIS - (System.currentTimeMillis() - lastRefreshMillis));
+    }
+
+    public static void refresh(UUID requester, Consumer<RefreshResult> callback) {
+        if (!ServerConfig.isConfigured()) {
+            callback.accept(RefreshResult.failure("Server not configured"));
+            return;
+        }
+
+        if (!ServerConfig.isPremiumUuid(requester)) {
+            callback.accept(RefreshResult.failure("Premium Minecraft account required"));
+            return;
+        }
+
+        if (refreshCooldownRemaining() > 0) {
+            callback.accept(RefreshResult.failure("Rate limited, try again later"));
+            return;
+        }
+
+        lastRefreshMillis = System.currentTimeMillis();
+
+        String uri = ServerConfig.URL + "?key=" + encode(ServerConfig.KEY)
+                + "&action=get&requester=" + encode(requester.toString());
+
+        HttpRequest request = HttpRequest.newBuilder(URI.create(uri))
+                .timeout(Duration.ofSeconds(10))
+                .GET()
+                .build();
+
+        CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+                .thenApply(HttpResponse::body)
+                .thenAccept(body -> applyRefreshResponse(body, callback))
+                .exceptionally(e -> {
+                    callback.accept(RefreshResult.failure(e.getMessage()));
+                    return null;
+                });
+    }
+
+    private static void applyRefreshResponse(String body, Consumer<RefreshResult> callback) {
+        try {
+            JsonObject json = JsonParser.parseString(body).getAsJsonObject();
+            if (!json.has("success") || !json.get("success").getAsBoolean()) {
+                callback.accept(RefreshResult.failure(json.has("error") ? json.get("error").getAsString() : "Unknown error"));
+                return;
+            }
+
+            int count = 0;
+            JsonArray players = json.getAsJsonArray("players");
+            for (JsonElement element : players) {
+                JsonObject player = element.getAsJsonObject();
+                try {
+                    UUID uuid = UUID.fromString(player.get("uuid").getAsString());
+                    float scale = player.get("scale").getAsFloat();
+                    boolean dwarf = player.get("dwarf").getAsBoolean();
+                    HeightConfig.applyRemote(uuid, scale, dwarf);
+                    count++;
+                } catch (IllegalArgumentException | UnsupportedOperationException | NullPointerException ignored) {
+                }
+            }
+            HeightConfig.save();
+            callback.accept(RefreshResult.success(count));
+        } catch (RuntimeException e) {
+            callback.accept(RefreshResult.failure("Bad response from server"));
+        }
+    }
+
+    public static void pushOwnHeight(UUID uuid, String playerName, float scale, boolean dwarf) {
+        if (!ServerConfig.isConfigured() || !ServerConfig.isPremiumUuid(uuid)) return;
+
+        JsonObject payload = new JsonObject();
+        payload.addProperty("key", ServerConfig.KEY);
+        payload.addProperty("action", "set");
+        payload.addProperty("uuid", uuid.toString());
+        payload.addProperty("playerName", playerName);
+        payload.addProperty("scale", scale);
+        payload.addProperty("dwarf", dwarf);
+
+        HttpRequest request = HttpRequest.newBuilder(URI.create(ServerConfig.URL))
+                .timeout(Duration.ofSeconds(10))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(payload)))
+                .build();
+
+        CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofString()).exceptionally(e -> null);
+    }
+
+    private static String encode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
+    }
+
+    public record RefreshResult(boolean success, String message, int playerCount) {
+        static RefreshResult success(int count) {
+            return new RefreshResult(true, "Synced " + count + " players", count);
+        }
+
+        static RefreshResult failure(String message) {
+            return new RefreshResult(false, message, 0);
+        }
+    }
+}

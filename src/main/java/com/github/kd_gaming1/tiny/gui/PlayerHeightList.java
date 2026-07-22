@@ -60,24 +60,29 @@ class PlayerHeightList extends ObjectSelectionList<PlayerHeightList.Row> {
             UUID uuid = info.getProfile().id();
             float height = HeightConfig.heightFor(uuid);
             boolean dwarf = HeightConfig.dwarfFor(uuid);
+            boolean locked = HeightConfig.serverMode;
 
             String label = info.getProfile().name() + "  " + String.format("%.2fx", height) + (dwarf ? " D" : "");
             g.text(Minecraft.getInstance().font, label, getContentX() + 20, getContentY() + 4, 0xFFFFFF);
 
             int trackY = getY() + getHeight() / 2 - 1;
-            g.fill(sliderX(), trackY, sliderX() + SLIDER_WIDTH, trackY + 2, 0xFFAAAAAA);
+            g.fill(sliderX(), trackY, sliderX() + SLIDER_WIDTH, trackY + 2, locked ? 0xFF555555 : 0xFFAAAAAA);
             double t = (height - HeightConfig.MIN) / (HeightConfig.MAX - HeightConfig.MIN);
             int handleX = sliderX() + (int) (t * (SLIDER_WIDTH - HANDLE_WIDTH));
-            g.fill(handleX, getY() + 3, handleX + HANDLE_WIDTH, getY() + getHeight() - 3, 0xFFFFFFFF);
+            g.fill(handleX, getY() + 3, handleX + HANDLE_WIDTH, getY() + getHeight() - 3, locked ? 0xFF888888 : 0xFFFFFFFF);
 
             int boxX = checkboxX();
             int boxY = getY() + getHeight() / 2 - CHECKBOX_SIZE / 2;
             g.fill(boxX, boxY, boxX + CHECKBOX_SIZE, boxY + CHECKBOX_SIZE, 0xFF000000);
-            g.fill(boxX + 1, boxY + 1, boxX + CHECKBOX_SIZE - 1, boxY + CHECKBOX_SIZE - 1, dwarf ? 0xFF55FF55 : 0xFF555555);
+            g.fill(boxX + 1, boxY + 1, boxX + CHECKBOX_SIZE - 1, boxY + CHECKBOX_SIZE - 1, dwarf ? (locked ? 0xFF338833 : 0xFF55FF55) : 0xFF555555);
         }
 
         @Override
         public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+            if (HeightConfig.serverMode) {
+                return super.mouseClicked(event, doubleClick);
+            }
+
             int boxX = checkboxX();
             int boxY = getY() + getHeight() / 2 - CHECKBOX_SIZE / 2;
             if (event.x() >= boxX && event.x() <= boxX + CHECKBOX_SIZE
@@ -99,6 +104,9 @@ class PlayerHeightList extends ObjectSelectionList<PlayerHeightList.Row> {
 
         @Override
         public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+            if (HeightConfig.serverMode) {
+                return super.mouseDragged(event, dragX, dragY);
+            }
             if (draggingSlider) {
                 updateFromMouse(event.x());
                 return true;

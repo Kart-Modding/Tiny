@@ -1,0 +1,4 @@
+{
+  "url": "${server_url}",
+  "key": "${server_key}"
+}

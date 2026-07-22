@@ -13,6 +13,7 @@ Fabric mod "Tiny" (`mod.id = tiny`), a simple, lightweight client-side mod for c
 - `gradle.properties` — all mod metadata and dependency versions (`mod.id`, `mod.name`, `mod.version`, `deps.*`).
 - `src/main/java/com/github/kd_gaming1/tiny/` — mod source, package `tiny`.
 - `src/main/resources/fabric.mod.json`, `tiny.mixins.json`, `assets/tiny/` — mod resources.
+- `src/main/java/com/github/kd_gaming1/tiny/server/` — optional shared-server sync (opt-in per player, GUI checkbox). Talks to a Google Apps Script backend (`google-apps-script/tiny-sync.js`, deploy that file's contents as a Web App in the Apps Script editor). `src/main/resources/tiny.server.json` is a build-time template (`${server_url}`/`${server_key}`) filled from the gitignored root `secrets.properties` (see `secrets.properties.example`) by `processResources` in `build.gradle.kts` — building without that file produces an empty config and the server UI simply doesn't appear.
 
 ## Local environment (already set up)
 

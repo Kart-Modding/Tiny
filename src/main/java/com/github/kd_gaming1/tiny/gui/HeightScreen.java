@@ -1,6 +1,8 @@
 package com.github.kd_gaming1.tiny.gui;
 
 import com.github.kd_gaming1.tiny.config.HeightConfig;
+import com.github.kd_gaming1.tiny.server.ServerConfig;
+import com.github.kd_gaming1.tiny.server.ServerSync;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -17,6 +19,8 @@ public class HeightScreen extends Screen {
 
     private HeightSlider ownSlider;
     private Checkbox ownDwarfBox;
+    private Checkbox serverModeBox;
+    private Button refreshButton;
     private EditBox search;
     private PlayerHeightList list;
 
@@ -44,8 +48,27 @@ public class HeightScreen extends Screen {
         this.search.setHint(Component.literal("Search players..."));
         this.search.setResponder(this::refreshList);
 
+        int listY0 = 80;
+        var localPlayer = Minecraft.getInstance().player;
+        boolean serverEligible = ServerConfig.isConfigured() && localPlayer != null
+                && ServerConfig.isPremiumUuid(localPlayer.getGameProfile().id());
+        if (serverEligible) {
+            this.serverModeBox = this.addRenderableWidget(Checkbox.builder(Component.literal("Use Shared Server"), this.font)
+                    .pos(centerX - 160, 80)
+                    .maxWidth(150)
+                    .selected(HeightConfig.serverMode)
+                    .onValueChange((box, selected) -> HeightConfig.setServerMode(selected))
+                    .build());
+
+            this.refreshButton = this.addRenderableWidget(Button.builder(Component.literal("Refresh"), b -> onRefresh())
+                    .bounds(centerX + 10, 80, 100, 20)
+                    .build());
+
+            listY0 = 106;
+        }
+
         this.list = this.addRenderableWidget(new PlayerHeightList(
-                Minecraft.getInstance(), this.width - 40, this.height - 120, 80, 24));
+                Minecraft.getInstance(), this.width - 40, this.height - listY0 - 40, listY0, 24));
         this.list.setX(20);
 
         refreshList("");
@@ -82,7 +105,36 @@ public class HeightScreen extends Screen {
     @Override
     public void onClose() {
         HeightConfig.save();
+        if (HeightConfig.serverMode) {
+            var player = Minecraft.getInstance().player;
+            if (player != null) {
+                ServerSync.pushOwnHeight(player.getGameProfile().id(), player.getGameProfile().name(), HeightConfig.ownHeight, HeightConfig.ownDwarf);
+            }
+        }
         Minecraft.getInstance().gui.setScreen(parent);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (this.refreshButton != null) {
+            long remaining = ServerSync.refreshCooldownRemaining();
+            this.refreshButton.active = remaining <= 0;
+            this.refreshButton.setMessage(Component.literal(remaining <= 0 ? "Refresh" : "Refresh (" + (remaining / 1000 + 1) + "s)"));
+        }
+    }
+
+    private void onRefresh() {
+        var player = Minecraft.getInstance().player;
+        if (player == null) return;
+
+        ServerSync.refresh(player.getGameProfile().id(), result -> Minecraft.getInstance().schedule(() -> {
+            refreshList(this.search.getValue());
+            var current = Minecraft.getInstance().player;
+            if (current != null) {
+                current.sendSystemMessage(Component.literal((result.success() ? "§a[Tiny] " : "§c[Tiny] ") + result.message()));
+            }
+        }));
     }
 
     @Override

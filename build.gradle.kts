@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("dev.kikugie.loom-back-compat")
     `maven-publish`
@@ -71,6 +73,20 @@ tasks {
         )
 
         filesMatching("fabric.mod.json") { expand(props) }
+
+        val secretsFile = rootProject.file("secrets.properties")
+        val secrets = Properties()
+        if (secretsFile.exists()) {
+            secretsFile.inputStream().use { secrets.load(it) }
+            inputs.file(secretsFile)
+        }
+
+        filesMatching("tiny.server.json") {
+            expand(mapOf(
+                "server_url" to (secrets.getProperty("server.url") ?: ""),
+                "server_key" to (secrets.getProperty("server.key") ?: ""),
+            ))
+        }
     }
 
     jar {
