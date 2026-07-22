@@ -1,6 +1,6 @@
-package com.github.kd_gaming1.scaleme.config;
+package com.github.kd_gaming1.tiny.config;
 
-import com.github.kd_gaming1.scaleme.ScaleMe;
+import com.github.kd_gaming1.tiny.Tiny;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import net.fabricmc.loader.api.FabricLoader;
@@ -32,7 +32,7 @@ public final class HeightConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private static Path file() {
-        return FabricLoader.getInstance().getConfigDir().resolve("scaleme.json");
+        return FabricLoader.getInstance().getConfigDir().resolve("tiny.json");
     }
 
     private static final class Data {
@@ -63,7 +63,7 @@ public final class HeightConfig {
                 });
             }
         } catch (IOException | RuntimeException e) {
-            ScaleMe.LOGGER.error("Failed to load scaleme.json, using defaults: {}", e.getMessage());
+            Tiny.LOGGER.error("Failed to load tiny.json, using defaults: {}", e.getMessage());
         }
     }
 
@@ -76,7 +76,7 @@ public final class HeightConfig {
         try {
             Files.writeString(file(), GSON.toJson(data));
         } catch (IOException e) {
-            ScaleMe.LOGGER.error("Failed to save scaleme.json: {}", e.getMessage());
+            Tiny.LOGGER.error("Failed to save tiny.json: {}", e.getMessage());
         }
     }
 

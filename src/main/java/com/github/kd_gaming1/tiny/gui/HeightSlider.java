@@ -1,6 +1,6 @@
-package com.github.kd_gaming1.scaleme.gui;
+package com.github.kd_gaming1.tiny.gui;
 
-import com.github.kd_gaming1.scaleme.config.HeightConfig;
+import com.github.kd_gaming1.tiny.config.HeightConfig;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.network.chat.Component;
 

@@ -104,10 +104,10 @@ publishMods {
         accessToken = providers.environmentVariable("MODRINTH_TOKEN")
         minecraftVersions.add(property("deps.minecraft") as String)
         requires {
-            slug = "P7dR8mSH" // Fabric API
+            slug = "P7dR8mSH"
         }
         optional {
-            slug = "mOgUt4GM" // ModMenu
+            slug = "mOgUt4GM"
         }
     }
 

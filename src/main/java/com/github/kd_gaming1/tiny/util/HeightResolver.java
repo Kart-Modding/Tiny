@@ -1,6 +1,6 @@
-package com.github.kd_gaming1.scaleme.util;
+package com.github.kd_gaming1.tiny.util;
 
-import com.github.kd_gaming1.scaleme.config.HeightConfig;
+import com.github.kd_gaming1.tiny.config.HeightConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.world.entity.Entity;

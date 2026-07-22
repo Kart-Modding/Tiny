@@ -1,24 +1,24 @@
 {
   "schemaVersion": 1,
-  "id": "scaleme",
+  "id": "tiny",
   "version": "${version}",
   "name": "Tiny",
-  "description": "Client-side player height changer for Minecraft",
+  "description": "A simple, lightweight client-side mod for changing your height.",
   "authors": ["Kd_Gaming1"],
   "contact": {},
   "license": "PolyForm Shield License 1.0.0",
-  "icon": "assets/scaleme/icon.png",
+  "icon": "assets/tiny/icon.png",
   "environment": "client",
   "entrypoints": {
     "client": [
-      "com.github.kd_gaming1.scaleme.ScaleMe"
+      "com.github.kd_gaming1.tiny.Tiny"
     ],
     "modmenu": [
-      "com.github.kd_gaming1.scaleme.ScaleMeModMenu"
+      "com.github.kd_gaming1.tiny.TinyModMenu"
     ]
   },
   "mixins": [
-    "scaleme.mixins.json"
+    "tiny.mixins.json"
   ],
   "depends": {
     "fabricloader": ">=${fabricloader}",

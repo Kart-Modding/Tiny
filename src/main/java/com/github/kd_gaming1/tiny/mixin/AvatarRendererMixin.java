@@ -1,6 +1,6 @@
-package com.github.kd_gaming1.scaleme.mixin;
+package com.github.kd_gaming1.tiny.mixin;
 
-import com.github.kd_gaming1.scaleme.util.HeightResolver;
+import com.github.kd_gaming1.tiny.util.HeightResolver;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class AvatarRendererMixin {
 
     @Inject(method = "scale*", at = @At("TAIL"))
-    private void scaleme$onScale(AvatarRenderState state, PoseStack poseStack, CallbackInfo ci) {
+    private void tiny$onScale(AvatarRenderState state, PoseStack poseStack, CallbackInfo ci) {
         HeightResolver.Result result = HeightResolver.resolve(state.id);
         if (result.height() == 1f) return;
 
@@ -27,7 +27,7 @@ public class AvatarRendererMixin {
     }
 
     @Inject(method = "extractRenderState*", at = @At("TAIL"))
-    private void scaleme$adjustNameTagAttachment(Avatar entity, AvatarRenderState state, float partialTicks, CallbackInfo ci) {
+    private void tiny$adjustNameTagAttachment(Avatar entity, AvatarRenderState state, float partialTicks, CallbackInfo ci) {
         if (state.nameTagAttachment == null) return;
 
         HeightResolver.Result result = HeightResolver.resolve(state.id);

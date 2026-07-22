@@ -1,7 +1,7 @@
-package com.github.kd_gaming1.scaleme.command;
+package com.github.kd_gaming1.tiny.command;
 
-import com.github.kd_gaming1.scaleme.ScaleMe;
-import com.github.kd_gaming1.scaleme.gui.HeightScreen;
+import com.github.kd_gaming1.tiny.Tiny;
+import com.github.kd_gaming1.tiny.gui.HeightScreen;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
@@ -14,7 +14,7 @@ import com.mojang.brigadier.context.CommandContext;
 
 public class Commands {
     public static void register() {
-        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> dispatcher.register(literal("scaleme")
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> dispatcher.register(literal("tiny")
                 .executes(Commands::executeOpenConfig)
                 .then(literal("config")
                         .executes(Commands::executeOpenConfig))
@@ -33,7 +33,7 @@ public class Commands {
             try {
                 client.gui.setScreen(new HeightScreen(client.gui.screen()));
             } catch (IllegalStateException | NullPointerException e) {
-                ScaleMe.LOGGER.error("Failed to open config menu: {}", e.getMessage());
+                Tiny.LOGGER.error("Failed to open config menu: {}", e.getMessage());
             }
         });
 

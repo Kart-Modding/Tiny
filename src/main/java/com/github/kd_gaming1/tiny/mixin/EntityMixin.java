@@ -1,6 +1,6 @@
-package com.github.kd_gaming1.scaleme.mixin;
+package com.github.kd_gaming1.tiny.mixin;
 
-import com.github.kd_gaming1.scaleme.config.HeightConfig;
+import com.github.kd_gaming1.tiny.config.HeightConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class EntityMixin {
 
     @Inject(method = "getEyeHeight()F", at = @At("RETURN"), cancellable = true)
-    private void scaleme$scaleEyeHeight(CallbackInfoReturnable<Float> cir) {
+    private void tiny$scaleEyeHeight(CallbackInfoReturnable<Float> cir) {
         if ((Entity) (Object) this != Minecraft.getInstance().player) return;
         if (HeightConfig.ownHeight == 1f) return;
 
