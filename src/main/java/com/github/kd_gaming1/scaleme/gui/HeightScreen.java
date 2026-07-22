@@ -1,0 +1,92 @@
+package com.github.kd_gaming1.scaleme.gui;
+
+import com.github.kd_gaming1.scaleme.config.HeightConfig;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Checkbox;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.network.chat.Component;
+
+import java.util.List;
+
+public class HeightScreen extends Screen {
+    private final Screen parent;
+
+    private HeightSlider ownSlider;
+    private Checkbox ownDwarfBox;
+    private EditBox search;
+    private PlayerHeightList list;
+
+    public HeightScreen(Screen parent) {
+        super(Component.literal("Tiny"));
+        this.parent = parent;
+    }
+
+    @Override
+    protected void init() {
+        int centerX = this.width / 2;
+
+        this.ownSlider = this.addRenderableWidget(new HeightSlider(
+                centerX - 160, 24, 200, 20,
+                "Your Height", HeightConfig.ownHeight, HeightConfig::setOwnHeight));
+
+        this.ownDwarfBox = this.addRenderableWidget(Checkbox.builder(Component.literal("Dwarf Mode"), this.font)
+                .pos(centerX + 50, 26)
+                .maxWidth(110)
+                .selected(HeightConfig.ownDwarf)
+                .onValueChange((box, selected) -> HeightConfig.setOwnDwarf(selected))
+                .build());
+
+        this.search = this.addRenderableWidget(new EditBox(this.font, centerX - 100, 54, 200, 20, Component.literal("Search")));
+        this.search.setHint(Component.literal("Search players..."));
+        this.search.setResponder(this::refreshList);
+
+        this.list = this.addRenderableWidget(new PlayerHeightList(
+                Minecraft.getInstance(), this.width - 40, this.height - 120, 80, 24));
+        this.list.setX(20);
+
+        refreshList("");
+
+        this.addRenderableWidget(Button.builder(Component.literal("Done"), b -> this.onClose())
+                .bounds(centerX - 50, this.height - 28, 100, 20)
+                .build());
+    }
+
+    private void refreshList(String query) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.getConnection() == null) {
+            this.list.setPlayers(List.of());
+            return;
+        }
+
+        String needle = query.toLowerCase();
+        List<PlayerInfo> filtered = mc.getConnection().getOnlinePlayers().stream()
+                .filter(info -> mc.player == null || !info.getProfile().id().equals(mc.player.getGameProfile().id()))
+                .filter(info -> info.getProfile().name().toLowerCase().contains(needle))
+                .sorted((a, b) -> a.getProfile().name().compareToIgnoreCase(b.getProfile().name()))
+                .toList();
+
+        this.list.setPlayers(filtered);
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        g.fill(0, 0, this.width, this.height, 0xC0101010);
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
+        g.centeredText(this.font, this.title, this.width / 2, 8, 0xFFFFFF);
+    }
+
+    @Override
+    public void onClose() {
+        HeightConfig.save();
+        Minecraft.getInstance().gui.setScreen(parent);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}
