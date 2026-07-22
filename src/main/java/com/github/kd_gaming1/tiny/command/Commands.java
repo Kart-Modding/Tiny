@@ -9,10 +9,15 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 
+import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.argument;
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal;
 
+import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.mojang.brigadier.arguments.FloatArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 
 public class Commands {
@@ -27,6 +32,16 @@ public class Commands {
                         .executes(ctx -> executeSetServerMode(ctx, false)))
                 .then(literal("fetch")
                         .executes(Commands::executeFetch))
+                .then(literal("height")
+                        .then(argument("value", FloatArgumentType.floatArg(HeightConfig.MIN, HeightConfig.MAX))
+                                .executes(ctx -> executeSetHeight(ctx, FloatArgumentType.getFloat(ctx, "value"), null))
+                                .then(argument("player", StringArgumentType.word())
+                                        .executes(ctx -> executeSetHeight(ctx, FloatArgumentType.getFloat(ctx, "value"), StringArgumentType.getString(ctx, "player"))))))
+                .then(literal("dwarf")
+                        .then(argument("value", BoolArgumentType.bool())
+                                .executes(ctx -> executeSetDwarf(ctx, BoolArgumentType.getBool(ctx, "value"), null))
+                                .then(argument("player", StringArgumentType.word())
+                                        .executes(ctx -> executeSetDwarf(ctx, BoolArgumentType.getBool(ctx, "value"), StringArgumentType.getString(ctx, "player"))))))
         ));
     }
 
@@ -95,6 +110,82 @@ public class Commands {
         }));
 
         return 1;
+    }
+
+    private static int executeSetHeight(CommandContext<FabricClientCommandSource> ctx, float value, String targetName) {
+        Minecraft client = Minecraft.getInstance();
+
+        if (client.player == null) {
+            sendError(ctx, "You must be in-game to do that.");
+            return 0;
+        }
+
+        if (targetName == null) {
+            HeightConfig.setOwnHeight(value);
+            pushOwnStateIfConnected(client);
+            ctx.getSource().sendFeedback(Component.literal("§a[Tiny] Set your height to " + String.format("%.2fx", value)));
+            return 1;
+        }
+
+        if (HeightConfig.serverMode) {
+            sendError(ctx, "Connected to the shared server, you can't change other players' height. Use /tiny fetch instead.");
+            return 0;
+        }
+
+        PlayerInfo target = findOnlinePlayer(client, targetName);
+        if (target == null) {
+            sendError(ctx, "Player '" + targetName + "' is not online.");
+            return 0;
+        }
+
+        HeightConfig.setOtherHeight(target.getProfile().id(), value);
+        ctx.getSource().sendFeedback(Component.literal("§a[Tiny] Set " + target.getProfile().name() + "'s height to " + String.format("%.2fx", value)));
+        return 1;
+    }
+
+    private static int executeSetDwarf(CommandContext<FabricClientCommandSource> ctx, boolean value, String targetName) {
+        Minecraft client = Minecraft.getInstance();
+
+        if (client.player == null) {
+            sendError(ctx, "You must be in-game to do that.");
+            return 0;
+        }
+
+        if (targetName == null) {
+            HeightConfig.setOwnDwarf(value);
+            pushOwnStateIfConnected(client);
+            ctx.getSource().sendFeedback(Component.literal("§a[Tiny] Set your dwarf mode to " + value));
+            return 1;
+        }
+
+        if (HeightConfig.serverMode) {
+            sendError(ctx, "Connected to the shared server, you can't change other players' dwarf mode. Use /tiny fetch instead.");
+            return 0;
+        }
+
+        PlayerInfo target = findOnlinePlayer(client, targetName);
+        if (target == null) {
+            sendError(ctx, "Player '" + targetName + "' is not online.");
+            return 0;
+        }
+
+        HeightConfig.setOtherDwarf(target.getProfile().id(), value);
+        ctx.getSource().sendFeedback(Component.literal("§a[Tiny] Set " + target.getProfile().name() + "'s dwarf mode to " + value));
+        return 1;
+    }
+
+    private static void pushOwnStateIfConnected(Minecraft client) {
+        if (HeightConfig.serverMode) {
+            ServerSync.pushOwnHeight(client.getUser().getProfileId(), client.getUser().getName(), HeightConfig.ownHeight, HeightConfig.ownDwarf, false);
+        }
+    }
+
+    private static PlayerInfo findOnlinePlayer(Minecraft client, String name) {
+        if (client.getConnection() == null) return null;
+        return client.getConnection().getOnlinePlayers().stream()
+                .filter(info -> info.getProfile().name().equalsIgnoreCase(name))
+                .findFirst()
+                .orElse(null);
     }
 
     private static void sendError(CommandContext<FabricClientCommandSource> ctx, String message) {

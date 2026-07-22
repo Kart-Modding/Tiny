@@ -16,6 +16,8 @@ import java.util.List;
 
 public class HeightScreen extends Screen {
     private final Screen parent;
+    private final float originalOwnHeight;
+    private final boolean originalOwnDwarf;
 
     private HeightSlider ownSlider;
     private Checkbox ownDwarfBox;
@@ -27,6 +29,8 @@ public class HeightScreen extends Screen {
     public HeightScreen(Screen parent) {
         super(Component.literal("Tiny"));
         this.parent = parent;
+        this.originalOwnHeight = HeightConfig.ownHeight;
+        this.originalOwnDwarf = HeightConfig.ownDwarf;
     }
 
     @Override
@@ -72,8 +76,12 @@ public class HeightScreen extends Screen {
 
         refreshList("");
 
-        this.addRenderableWidget(Button.builder(Component.literal("Done"), b -> this.onClose())
-                .bounds(centerX - 50, this.height - 28, 100, 20)
+        this.addRenderableWidget(Button.builder(Component.literal("Cancel"), b -> onCancel())
+                .bounds(centerX - 105, this.height - 28, 100, 20)
+                .build());
+
+        this.addRenderableWidget(Button.builder(Component.literal("Save & Quit"), b -> onSaveAndQuit())
+                .bounds(centerX + 5, this.height - 28, 100, 20)
                 .build());
     }
 
@@ -101,16 +109,27 @@ public class HeightScreen extends Screen {
         g.centeredText(this.font, this.title, this.width / 2, 8, 0xFFFFFF);
     }
 
-    @Override
-    public void onClose() {
+    private void onCancel() {
+        HeightConfig.ownHeight = originalOwnHeight;
+        HeightConfig.ownDwarf = originalOwnDwarf;
+        HeightConfig.save();
+        Minecraft.getInstance().gui.setScreen(parent);
+    }
+
+    private void onSaveAndQuit() {
         HeightConfig.save();
         if (HeightConfig.serverMode) {
             var mc = Minecraft.getInstance();
             if (mc.player != null) {
-                ServerSync.pushOwnHeight(mc.getUser().getProfileId(), mc.getUser().getName(), HeightConfig.ownHeight, HeightConfig.ownDwarf);
+                ServerSync.pushOwnHeight(mc.getUser().getProfileId(), mc.getUser().getName(), HeightConfig.ownHeight, HeightConfig.ownDwarf, true);
             }
         }
         Minecraft.getInstance().gui.setScreen(parent);
+    }
+
+    @Override
+    public void onClose() {
+        onCancel();
     }
 
     @Override

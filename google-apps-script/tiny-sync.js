@@ -22,15 +22,14 @@ function handle(params, body) {
   var props = PropertiesService.getScriptProperties();
   var apiKey = props.getProperty("API_KEY");
   var key = params.key || (body && body.key);
+  var action = params.action || (body && body.action);
 
   if (!apiKey || key !== apiKey) {
     return json({ success: false, error: "Invalid or missing API key" });
   }
 
-  var action = params.action || (body && body.action);
-
   if (action === "get") {
-    return json(getPlayers(params.requester));
+    return json(getPlayers(params.requester, params.nocache === "1"));
   }
   if (action === "set") {
     return json(setPlayer(body));
@@ -38,15 +37,17 @@ function handle(params, body) {
   return json({ success: false, error: "Unknown action" });
 }
 
-function getPlayers(requester) {
+function getPlayers(requester, skipCache) {
   if (!isValidUuid(requester)) {
     return { success: false, error: "Missing or invalid requester" };
   }
   if (!checkRateLimit("get:" + requester)) {
     return { success: false, error: "Rate limited, try again later" };
   }
-  if (!isPremiumAccount(requester)) {
-    return { success: false, error: "Premium Minecraft account required" };
+
+  var premiumCheck = isPremiumAccount(requester, skipCache);
+  if (!premiumCheck.premium) {
+    return { success: false, error: "Premium Minecraft account required", debug: premiumCheck.detail };
   }
 
   var sheet = getSheet();
@@ -71,35 +72,41 @@ function setPlayer(body) {
   if (!body || !isValidUuid(body.uuid) || !body.playerName || body.scale === undefined || body.dwarf === undefined) {
     return { success: false, error: "Missing or invalid fields" };
   }
-  if (!checkRateLimit("set:" + body.uuid)) {
+  if (body.force !== true && !checkRateLimit("set:" + body.uuid)) {
     return { success: false, error: "Rate limited, try again later" };
   }
-  if (!isPremiumAccount(body.uuid)) {
-    return { success: false, error: "Premium Minecraft account required" };
+
+  var premiumCheck = isPremiumAccount(body.uuid, false);
+  if (!premiumCheck.premium) {
+    return { success: false, error: "Premium Minecraft account required", debug: premiumCheck.detail };
   }
 
+  var uuid = String(body.uuid).toLowerCase();
   var playerName = String(body.playerName).slice(0, 32);
   var scale = clampScale(Number(body.scale));
   var dwarf = Boolean(body.dwarf);
 
   var sheet = getSheet();
   var values = sheet.getDataRange().getValues();
-  var foundRow = -1;
+  var matchingRows = [];
 
   for (var i = 1; i < values.length; i++) {
-    if (values[i][1] === body.uuid) {
-      foundRow = i + 1;
-      break;
+    if (String(values[i][1]).toLowerCase() === uuid) {
+      matchingRows.push(i + 1);
     }
   }
 
-  if (foundRow !== -1) {
-    sheet.getRange(foundRow, 1, 1, 4).setValues([[playerName, body.uuid, scale, dwarf]]);
+  for (var j = matchingRows.length - 1; j >= 1; j--) {
+    sheet.deleteRow(matchingRows[j]);
+  }
+
+  if (matchingRows.length > 0) {
+    sheet.getRange(matchingRows[0], 1, 1, 4).setValues([[playerName, uuid, scale, dwarf]]);
   } else {
     if (sheet.getLastRow() >= MAX_ROWS + 1) {
       return { success: false, error: "Player directory full" };
     }
-    sheet.appendRow([playerName, body.uuid, scale, dwarf]);
+    sheet.appendRow([playerName, uuid, scale, dwarf]);
   }
 
   return { success: true };
@@ -117,25 +124,32 @@ function isValidUuid(uuid) {
   return typeof uuid === "string" && /^[0-9a-fA-F-]{32,36}$/.test(uuid);
 }
 
-function isPremiumAccount(uuid) {
+function isPremiumAccount(uuid, skipCache) {
   var cache = CacheService.getScriptCache();
   var cacheKey = "premium:" + uuid;
-  var cached = cache.get(cacheKey);
-  if (cached !== null) return cached === "1";
+
+  if (skipCache) {
+    cache.remove(cacheKey);
+  } else {
+    var cached = cache.get(cacheKey);
+    if (cached !== null) {
+      return { premium: cached === "1", detail: "cacheHit=" + cached };
+    }
+  }
 
   var trimmed = uuid.replace(/-/g, "");
   var url = "https://sessionserver.mojang.com/session/minecraft/profile/" + trimmed;
-  var premium = false;
 
   try {
     var response = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-    premium = response.getResponseCode() === 200;
+    var code = response.getResponseCode();
+    var responseBody = response.getContentText();
+    var premium = code === 200;
+    cache.put(cacheKey, premium ? "1" : "0", 3600);
+    return { premium: premium, detail: "http=" + code + " body=" + responseBody.slice(0, 200) };
   } catch (err) {
-    premium = false;
+    return { premium: false, detail: "error=" + err };
   }
-
-  cache.put(cacheKey, premium ? "1" : "0", 3600);
-  return premium;
 }
 
 function clampScale(scale) {

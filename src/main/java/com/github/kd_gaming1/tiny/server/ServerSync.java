@@ -55,6 +55,8 @@ public final class ServerSync {
         String uri = ServerConfig.URL + "?key=" + encode(ServerConfig.KEY)
                 + "&action=get&requester=" + encode(requester.toString());
 
+        Tiny.LOGGER.info("Tiny server refresh request: requester={}", requester);
+
         HttpRequest request = HttpRequest.newBuilder(URI.create(uri))
                 .timeout(Duration.ofSeconds(25))
                 .GET()
@@ -80,10 +82,14 @@ public final class ServerSync {
         }
 
         String body = response.body();
+        Tiny.LOGGER.info("Tiny server refresh response: HTTP {} body={}", response.statusCode(), body.length() > 500 ? body.substring(0, 500) : body);
+
         try {
             JsonObject json = JsonParser.parseString(body).getAsJsonObject();
             if (!json.has("success") || !json.get("success").getAsBoolean()) {
-                callback.accept(RefreshResult.failure(json.has("error") ? json.get("error").getAsString() : "Unknown error"));
+                String error = json.has("error") ? json.get("error").getAsString() : "Unknown error";
+                String debug = json.has("debug") ? " (" + json.get("debug").getAsString() + ")" : "";
+                callback.accept(RefreshResult.failure(error + debug));
                 return;
             }
 
@@ -108,7 +114,7 @@ public final class ServerSync {
         }
     }
 
-    public static void pushOwnHeight(UUID uuid, String playerName, float scale, boolean dwarf) {
+    public static void pushOwnHeight(UUID uuid, String playerName, float scale, boolean dwarf, boolean force) {
         if (!ServerConfig.isConfigured() || !ServerConfig.isPremiumUuid(uuid)) return;
 
         JsonObject payload = new JsonObject();
@@ -118,6 +124,9 @@ public final class ServerSync {
         payload.addProperty("playerName", playerName);
         payload.addProperty("scale", scale);
         payload.addProperty("dwarf", dwarf);
+        payload.addProperty("force", force);
+
+        Tiny.LOGGER.info("Tiny server push request: uuid={} playerName={} scale={} dwarf={} force={}", uuid, playerName, scale, dwarf, force);
 
         HttpRequest request = HttpRequest.newBuilder(URI.create(ServerConfig.URL))
                 .timeout(Duration.ofSeconds(25))
@@ -127,9 +136,8 @@ public final class ServerSync {
 
         CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofString())
                 .thenAccept(response -> {
-                    if (response.statusCode() != 200) {
-                        Tiny.LOGGER.error("Tiny server push failed: HTTP {}", response.statusCode());
-                    }
+                    String body = response.body();
+                    Tiny.LOGGER.info("Tiny server push response: HTTP {} body={}", response.statusCode(), body.length() > 500 ? body.substring(0, 500) : body);
                 })
                 .exceptionally(e -> {
                     Tiny.LOGGER.error("Tiny server push failed: {}", e.getMessage());
