@@ -121,7 +121,7 @@ public class HeightScreen extends Screen {
         if (HeightConfig.serverMode) {
             var mc = Minecraft.getInstance();
             if (mc.player != null) {
-                ServerSync.pushOwnHeight(mc.getUser().getProfileId(), mc.getUser().getName(), HeightConfig.ownHeight, HeightConfig.ownDwarf, true);
+                ServerSync.pushOwnHeight(mc.getUser().getProfileId(), HeightConfig.ownHeight, HeightConfig.ownDwarf, true);
             }
         }
         Minecraft.getInstance().gui.setScreen(parent);

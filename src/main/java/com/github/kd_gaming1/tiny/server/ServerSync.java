@@ -63,7 +63,7 @@ public final class ServerSync {
                 .build();
 
         CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofString())
-                .thenAccept(response -> applyRefreshResponse(response, callback))
+                .thenAccept(response -> applyRefreshResponse(response, requester, callback))
                 .exceptionally(e -> {
                     Tiny.LOGGER.error("Tiny server refresh failed: {}", e.getMessage());
                     callback.accept(RefreshResult.failure(e.getMessage()));
@@ -71,7 +71,7 @@ public final class ServerSync {
                 });
     }
 
-    private static void applyRefreshResponse(HttpResponse<String> response, Consumer<RefreshResult> callback) {
+    private static void applyRefreshResponse(HttpResponse<String> response, UUID requester, Consumer<RefreshResult> callback) {
         if (response.statusCode() >= 300 && response.statusCode() < 400) {
             callback.accept(RefreshResult.failure("Web app isn't publicly accessible, deployment access must be set to Anyone"));
             return;
@@ -101,7 +101,11 @@ public final class ServerSync {
                     UUID uuid = UUID.fromString(player.get("uuid").getAsString());
                     float scale = player.get("scale").getAsFloat();
                     boolean dwarf = player.get("dwarf").getAsBoolean();
-                    HeightConfig.applyRemote(uuid, scale, dwarf);
+                    if (uuid.equals(requester)) {
+                        HeightConfig.applyRemoteOwn(scale, dwarf);
+                    } else {
+                        HeightConfig.applyRemote(uuid, scale, dwarf);
+                    }
                     count++;
                 } catch (IllegalArgumentException | UnsupportedOperationException | NullPointerException ignored) {
                 }
@@ -114,19 +118,18 @@ public final class ServerSync {
         }
     }
 
-    public static void pushOwnHeight(UUID uuid, String playerName, float scale, boolean dwarf, boolean force) {
+    public static void pushOwnHeight(UUID uuid, float scale, boolean dwarf, boolean force) {
         if (!ServerConfig.isConfigured() || !ServerConfig.isPremiumUuid(uuid)) return;
 
         JsonObject payload = new JsonObject();
         payload.addProperty("key", ServerConfig.KEY);
         payload.addProperty("action", "set");
         payload.addProperty("uuid", uuid.toString());
-        payload.addProperty("playerName", playerName);
         payload.addProperty("scale", scale);
         payload.addProperty("dwarf", dwarf);
         payload.addProperty("force", force);
 
-        Tiny.LOGGER.info("Tiny server push request: uuid={} playerName={} scale={} dwarf={} force={}", uuid, playerName, scale, dwarf, force);
+        Tiny.LOGGER.info("Tiny server push request: uuid={} scale={} dwarf={} force={}", uuid, scale, dwarf, force);
 
         HttpRequest request = HttpRequest.newBuilder(URI.create(ServerConfig.URL))
                 .timeout(Duration.ofSeconds(25))

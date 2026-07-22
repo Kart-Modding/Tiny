@@ -21,7 +21,7 @@ public final class HeightConfig {
 
     public static float ownHeight = DEFAULT_HEIGHT;
     public static boolean ownDwarf = false;
-    public static boolean serverMode = false;
+    public static boolean serverMode = true;
 
     public static final Map<UUID, PlayerHeight> others = new HashMap<>();
 
@@ -39,7 +39,7 @@ public final class HeightConfig {
     private static final class Data {
         float ownHeight = DEFAULT_HEIGHT;
         boolean ownDwarf = false;
-        boolean serverMode = false;
+        boolean serverMode = true;
         Map<String, PlayerHeight> others = new HashMap<>();
     }
 
@@ -103,6 +103,11 @@ public final class HeightConfig {
         PlayerHeight value = others.computeIfAbsent(uuid, u -> new PlayerHeight());
         value.height = clamp(scale);
         value.dwarf = dwarf;
+    }
+
+    public static void applyRemoteOwn(float scale, boolean dwarf) {
+        ownHeight = clamp(scale);
+        ownDwarf = dwarf;
     }
 
     public static float heightFor(UUID uuid) {

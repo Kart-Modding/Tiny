@@ -56,12 +56,11 @@ function getPlayers(requester, skipCache) {
 
   for (var i = 1; i < values.length; i++) {
     var row = values[i];
-    if (!isValidUuid(row[1])) continue;
+    if (!isValidUuid(row[0])) continue;
     players.push({
-      playerName: String(row[0]).slice(0, 32),
-      uuid: String(row[1]),
-      scale: clampScale(Number(row[2])),
-      dwarf: row[3] === true || row[3] === "TRUE"
+      uuid: String(row[0]),
+      scale: clampScale(Number(row[1])),
+      dwarf: row[2] === true || row[2] === "TRUE"
     });
   }
 
@@ -69,7 +68,7 @@ function getPlayers(requester, skipCache) {
 }
 
 function setPlayer(body) {
-  if (!body || !isValidUuid(body.uuid) || !body.playerName || body.scale === undefined || body.dwarf === undefined) {
+  if (!body || !isValidUuid(body.uuid) || body.scale === undefined || body.dwarf === undefined) {
     return { success: false, error: "Missing or invalid fields" };
   }
   if (body.force !== true && !checkRateLimit("set:" + body.uuid)) {
@@ -82,31 +81,41 @@ function setPlayer(body) {
   }
 
   var uuid = String(body.uuid).toLowerCase();
-  var playerName = String(body.playerName).slice(0, 32);
   var scale = clampScale(Number(body.scale));
   var dwarf = Boolean(body.dwarf);
 
-  var sheet = getSheet();
-  var values = sheet.getDataRange().getValues();
-  var matchingRows = [];
-
-  for (var i = 1; i < values.length; i++) {
-    if (String(values[i][1]).toLowerCase() === uuid) {
-      matchingRows.push(i + 1);
-    }
+  var lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(10000);
+  } catch (err) {
+    return { success: false, error: "Server busy, try again" };
   }
 
-  for (var j = matchingRows.length - 1; j >= 1; j--) {
-    sheet.deleteRow(matchingRows[j]);
-  }
+  try {
+    var sheet = getSheet();
+    var values = sheet.getDataRange().getValues();
+    var matchingRows = [];
 
-  if (matchingRows.length > 0) {
-    sheet.getRange(matchingRows[0], 1, 1, 4).setValues([[playerName, uuid, scale, dwarf]]);
-  } else {
-    if (sheet.getLastRow() >= MAX_ROWS + 1) {
-      return { success: false, error: "Player directory full" };
+    for (var i = 1; i < values.length; i++) {
+      if (String(values[i][0]).toLowerCase() === uuid) {
+        matchingRows.push(i + 1);
+      }
     }
-    sheet.appendRow([playerName, uuid, scale, dwarf]);
+
+    for (var j = matchingRows.length - 1; j >= 1; j--) {
+      sheet.deleteRow(matchingRows[j]);
+    }
+
+    if (matchingRows.length > 0) {
+      sheet.getRange(matchingRows[0], 1, 1, 3).setValues([[uuid, scale, dwarf]]);
+    } else {
+      if (sheet.getLastRow() >= MAX_ROWS + 1) {
+        return { success: false, error: "Player directory full" };
+      }
+      sheet.appendRow([uuid, scale, dwarf]);
+    }
+  } finally {
+    lock.releaseLock();
   }
 
   return { success: true };
@@ -162,7 +171,7 @@ function getSheet() {
   var sheet = ss.getSheetByName(SHEET_NAME);
   if (!sheet) {
     sheet = ss.insertSheet(SHEET_NAME);
-    sheet.appendRow(["playerName", "uuid", "scale", "dwarf"]);
+    sheet.appendRow(["uuid", "scale", "dwarf"]);
   }
   return sheet;
 }

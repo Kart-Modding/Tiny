@@ -176,7 +176,7 @@ public class Commands {
 
     private static void pushOwnStateIfConnected(Minecraft client) {
         if (HeightConfig.serverMode) {
-            ServerSync.pushOwnHeight(client.getUser().getProfileId(), client.getUser().getName(), HeightConfig.ownHeight, HeightConfig.ownDwarf, false);
+            ServerSync.pushOwnHeight(client.getUser().getProfileId(), HeightConfig.ownHeight, HeightConfig.ownDwarf, false);
         }
     }
 
