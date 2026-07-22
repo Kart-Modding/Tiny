@@ -4,9 +4,9 @@
   "version": "${version}",
   "name": "Tiny",
   "description": "A simple, lightweight client-side mod for changing your height.",
-  "authors": ["Kd_Gaming1"],
+  "authors": ["Kartonekk"],
   "contact": {},
-  "license": "PolyForm Shield License 1.0.0",
+  "license": "MIT",
   "icon": "assets/tiny/icon.png",
   "environment": "client",
   "entrypoints": {
