@@ -1,5 +1,6 @@
 package com.github.kd_gaming1.tiny.server;
 
+import com.github.kd_gaming1.tiny.Tiny;
 import com.github.kd_gaming1.tiny.config.HeightConfig;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
@@ -22,7 +23,8 @@ public final class ServerSync {
 
     private static final long COOLDOWN_MILLIS = 30_000L;
     private static final HttpClient CLIENT = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(5))
+            .connectTimeout(Duration.ofSeconds(15))
+            .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
     private static final Gson GSON = new Gson();
 
@@ -54,20 +56,30 @@ public final class ServerSync {
                 + "&action=get&requester=" + encode(requester.toString());
 
         HttpRequest request = HttpRequest.newBuilder(URI.create(uri))
-                .timeout(Duration.ofSeconds(10))
+                .timeout(Duration.ofSeconds(25))
                 .GET()
                 .build();
 
         CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofString())
-                .thenApply(HttpResponse::body)
-                .thenAccept(body -> applyRefreshResponse(body, callback))
+                .thenAccept(response -> applyRefreshResponse(response, callback))
                 .exceptionally(e -> {
+                    Tiny.LOGGER.error("Tiny server refresh failed: {}", e.getMessage());
                     callback.accept(RefreshResult.failure(e.getMessage()));
                     return null;
                 });
     }
 
-    private static void applyRefreshResponse(String body, Consumer<RefreshResult> callback) {
+    private static void applyRefreshResponse(HttpResponse<String> response, Consumer<RefreshResult> callback) {
+        if (response.statusCode() >= 300 && response.statusCode() < 400) {
+            callback.accept(RefreshResult.failure("Web app isn't publicly accessible, deployment access must be set to Anyone"));
+            return;
+        }
+        if (response.statusCode() != 200) {
+            callback.accept(RefreshResult.failure("Server returned HTTP " + response.statusCode()));
+            return;
+        }
+
+        String body = response.body();
         try {
             JsonObject json = JsonParser.parseString(body).getAsJsonObject();
             if (!json.has("success") || !json.get("success").getAsBoolean()) {
@@ -91,7 +103,8 @@ public final class ServerSync {
             HeightConfig.save();
             callback.accept(RefreshResult.success(count));
         } catch (RuntimeException e) {
-            callback.accept(RefreshResult.failure("Bad response from server"));
+            Tiny.LOGGER.error("Tiny server returned a non-JSON response: {}", body.length() > 300 ? body.substring(0, 300) : body);
+            callback.accept(RefreshResult.failure("Server returned an unexpected response, check the game log"));
         }
     }
 
@@ -107,12 +120,21 @@ public final class ServerSync {
         payload.addProperty("dwarf", dwarf);
 
         HttpRequest request = HttpRequest.newBuilder(URI.create(ServerConfig.URL))
-                .timeout(Duration.ofSeconds(10))
+                .timeout(Duration.ofSeconds(25))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(payload)))
                 .build();
 
-        CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofString()).exceptionally(e -> null);
+        CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+                .thenAccept(response -> {
+                    if (response.statusCode() != 200) {
+                        Tiny.LOGGER.error("Tiny server push failed: HTTP {}", response.statusCode());
+                    }
+                })
+                .exceptionally(e -> {
+                    Tiny.LOGGER.error("Tiny server push failed: {}", e.getMessage());
+                    return null;
+                });
     }
 
     private static String encode(String value) {

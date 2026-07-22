@@ -49,9 +49,8 @@ public class HeightScreen extends Screen {
         this.search.setResponder(this::refreshList);
 
         int listY0 = 80;
-        var localPlayer = Minecraft.getInstance().player;
-        boolean serverEligible = ServerConfig.isConfigured() && localPlayer != null
-                && ServerConfig.isPremiumUuid(localPlayer.getGameProfile().id());
+        boolean serverEligible = ServerConfig.isConfigured() && Minecraft.getInstance().player != null
+                && ServerConfig.isPremiumUuid(Minecraft.getInstance().getUser().getProfileId());
         if (serverEligible) {
             this.serverModeBox = this.addRenderableWidget(Checkbox.builder(Component.literal("Use Shared Server"), this.font)
                     .pos(centerX - 160, 80)
@@ -106,9 +105,9 @@ public class HeightScreen extends Screen {
     public void onClose() {
         HeightConfig.save();
         if (HeightConfig.serverMode) {
-            var player = Minecraft.getInstance().player;
-            if (player != null) {
-                ServerSync.pushOwnHeight(player.getGameProfile().id(), player.getGameProfile().name(), HeightConfig.ownHeight, HeightConfig.ownDwarf);
+            var mc = Minecraft.getInstance();
+            if (mc.player != null) {
+                ServerSync.pushOwnHeight(mc.getUser().getProfileId(), mc.getUser().getName(), HeightConfig.ownHeight, HeightConfig.ownDwarf);
             }
         }
         Minecraft.getInstance().gui.setScreen(parent);
@@ -125,10 +124,10 @@ public class HeightScreen extends Screen {
     }
 
     private void onRefresh() {
-        var player = Minecraft.getInstance().player;
-        if (player == null) return;
+        var mc = Minecraft.getInstance();
+        if (mc.player == null) return;
 
-        ServerSync.refresh(player.getGameProfile().id(), result -> Minecraft.getInstance().schedule(() -> {
+        ServerSync.refresh(mc.getUser().getProfileId(), result -> Minecraft.getInstance().schedule(() -> {
             refreshList(this.search.getValue());
             var current = Minecraft.getInstance().player;
             if (current != null) {
