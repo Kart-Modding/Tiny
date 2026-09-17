@@ -146,7 +146,12 @@ public class HeightScreen extends Screen {
         var mc = Minecraft.getInstance();
         if (mc.player == null) return;
 
-        ServerSync.refresh(mc.getUser().getProfileId(), result -> Minecraft.getInstance().schedule(() -> {
+        ServerSync.refresh(mc.getUser().getProfileId(), () -> Minecraft.getInstance().schedule(() -> {
+            var current = Minecraft.getInstance().player;
+            if (current != null) {
+                current.sendSystemMessage(Component.literal("§e[Tiny] Still loading data, this might take a moment..."));
+            }
+        }), result -> Minecraft.getInstance().schedule(() -> {
             refreshList(this.search.getValue());
             var current = Minecraft.getInstance().player;
             if (current != null) {

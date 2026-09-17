@@ -7,6 +7,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import net.minecraft.client.Minecraft;
 
 import java.net.URI;
 import java.net.URLEncoder;
@@ -15,13 +16,19 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 public final class ServerSync {
     private ServerSync() {}
 
     private static final long COOLDOWN_MILLIS = 30_000L;
+    private static final long SLOW_WARNING_MILLIS = 5_000L;
     private static final HttpClient CLIENT = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(15))
             .followRedirects(HttpClient.Redirect.NORMAL)
@@ -32,6 +39,19 @@ public final class ServerSync {
 
     public static long refreshCooldownRemaining() {
         return Math.max(0L, COOLDOWN_MILLIS - (System.currentTimeMillis() - lastRefreshMillis));
+    }
+
+    public static void refresh(UUID requester, Runnable onSlow, Consumer<RefreshResult> callback) {
+        AtomicBoolean completed = new AtomicBoolean(false);
+        if (onSlow != null) {
+            CompletableFuture.delayedExecutor(SLOW_WARNING_MILLIS, TimeUnit.MILLISECONDS).execute(() -> {
+                if (!completed.get()) onSlow.run();
+            });
+        }
+        refresh(requester, result -> {
+            completed.set(true);
+            callback.accept(result);
+        });
     }
 
     public static void refresh(UUID requester, Consumer<RefreshResult> callback) {
@@ -93,12 +113,16 @@ public final class ServerSync {
                 return;
             }
 
+            Set<UUID> online = onlinePlayerUuids();
+
             int count = 0;
             JsonArray players = json.getAsJsonArray("players");
             for (JsonElement element : players) {
                 JsonObject player = element.getAsJsonObject();
                 try {
                     UUID uuid = UUID.fromString(player.get("uuid").getAsString());
+                    if (!uuid.equals(requester) && !online.contains(uuid)) continue;
+
                     float scale = player.get("scale").getAsFloat();
                     boolean dwarf = player.get("dwarf").getAsBoolean();
                     if (uuid.equals(requester)) {
@@ -146,6 +170,14 @@ public final class ServerSync {
                     Tiny.LOGGER.error("Tiny server push failed: {}", e.getMessage());
                     return null;
                 });
+    }
+
+    private static Set<UUID> onlinePlayerUuids() {
+        var connection = Minecraft.getInstance().getConnection();
+        if (connection == null) return Set.of();
+        return connection.getOnlinePlayers().stream()
+                .map(info -> info.getProfile().id())
+                .collect(Collectors.toSet());
     }
 
     private static String encode(String value) {

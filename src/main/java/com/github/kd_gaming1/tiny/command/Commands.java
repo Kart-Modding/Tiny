@@ -102,7 +102,12 @@ public class Commands {
             return 0;
         }
 
-        ServerSync.refresh(client.getUser().getProfileId(), result -> client.schedule(() -> {
+        ServerSync.refresh(client.getUser().getProfileId(), () -> client.schedule(() -> {
+            var current = Minecraft.getInstance().player;
+            if (current != null) {
+                current.sendSystemMessage(Component.literal("§e[Tiny] Still loading data, this might take a moment..."));
+            }
+        }), result -> client.schedule(() -> {
             var current = Minecraft.getInstance().player;
             if (current != null) {
                 current.sendSystemMessage(Component.literal((result.success() ? "§a[Tiny] " : "§c[Tiny] ") + result.message()));
