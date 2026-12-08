@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "tiny",
+  "version": "${version}",
+  "name": "Tiny",
+  "description": "A simple, lightweight client-side mod for changing your height.",
+  "authors": ["Kartonekk"],
+  "contact": {},
+  "license": "MIT",
+  "icon": "assets/tiny/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.github.kd_gaming1.tiny.Tiny"
+    ],
+    "modmenu": [
+      "com.github.kd_gaming1.tiny.TinyModMenu"
+    ]
+  },
+  "mixins": [
+    "tiny.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${fabricloader}",
+    "minecraft": "${minecraft}",
+    "fabric-api": ">=${fabric_api}"
+  },
+  "suggests": {
+    "modmenu": "*"
+  }
+}
