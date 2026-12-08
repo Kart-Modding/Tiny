@@ -8,7 +8,7 @@
 
 Fabric mod "Tiny" (`mod.id = tiny`), a simple, lightweight client-side mod for changing your height.
 
-- Single Minecraft version target: `26.2` (`deps.minecraft` in `gradle.properties`). No multi-version overlay (no Stonecutter) — one Gradle build, one source set.
+- Single Minecraft version target: `26.4` (`deps.minecraft` in `gradle.properties`). No multi-version overlay (no Stonecutter) — one Gradle build, one source set.
 - `build.gradle.kts` — standard Fabric Loom build, Java 25 toolchain (Adoptium), publishes to Modrinth/CurseForge via `mod-publish-plugin`.
 - `gradle.properties` — all mod metadata and dependency versions (`mod.id`, `mod.name`, `mod.version`, `deps.*`).
 - `src/main/java/com/github/kd_gaming1/tiny/` — mod source, package `tiny`.
@@ -17,5 +17,5 @@ Fabric mod "Tiny" (`mod.id = tiny`), a simple, lightweight client-side mod for c
 
 ## Local environment (already set up)
 
-- Gradle 9.5.1 requires the daemon JVM itself to be 17+. Temurin JDK 21 is installed and set as `JAVA_HOME` (User env var, since this machine has no admin rights for Machine-scope).
+- Gradle 9.8.0 with Loom 1.19.x needs the daemon JVM to be 25. `gradle/gradle-daemon-jvm.properties` pins it to 25, so the launcher can stay on the installed Temurin JDK 21 (`JAVA_HOME`, User env var, since this machine has no admin rights for Machine-scope).
 - Java 25 toolchain is auto-fetched by the Foojay resolver.

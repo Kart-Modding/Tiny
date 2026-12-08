@@ -103,9 +103,9 @@ public class HeightScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
         g.fill(0, 0, this.width, this.height, 0xC0101010);
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
+        super.extractRenderState(g);
         g.centeredText(this.font, this.title, this.width / 2, 8, 0xFFFFFF);
     }
 

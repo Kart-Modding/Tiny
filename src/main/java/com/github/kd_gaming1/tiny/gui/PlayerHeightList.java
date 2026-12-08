@@ -50,7 +50,7 @@ class PlayerHeightList extends ObjectSelectionList<PlayerHeightList.Row> {
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor g, int mouseX, int mouseY, boolean hovered, float partialTick) {
+        public void extractContent(GuiGraphicsExtractor g, boolean hovered) {
             if (hovered) {
                 g.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), 0x20FFFFFF);
             }
